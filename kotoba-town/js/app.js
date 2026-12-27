@@ -1,10 +1,11 @@
 // 画面と演出
-const VERSION = '2';
+const VERSION = '3';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $('#app'), fx = $('#fx');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const phase = () => Math.min(3, today().r);
+const gearBtn = `<button class="round" id="set" aria-label="設定">${ICON.gear}</button>`;
 const coinTag = n => `<span class="coins">${ICON.coin}<b>${n.toLocaleString()}</b></span>`;
 let view = 'title', R = null, Q = null, pendingCloud = null, keyFn = null;
 const go = (name, html, cls = '') => { view = name; keyFn = null; app.className = name + ' ' + cls; app.innerHTML = html; app.scrollTop = 0; };
@@ -41,7 +42,7 @@ function home() { if (pendingCloud && Store.newer(pendingCloud, S_) > 0) { S_ = 
   const rv = Object.values(S_.rev).filter(r => r.day <= dayNum()).length;
   go('home', `${townScene(S_, phase())}
   <header class="hud"><div class="rank"><b>${LEVELS[S_.lv].name}</b><span>${LEVELS[S_.lv].sub}</span><div class="bar" role="img" aria-label="昇格まで ${p.pct}%"><i style="width:${p.pct}%"></i></div></div>
-   <div class="todaybox"><span>今日の営業</span>${names.map((n, i) => `<i class="${t.r > i ? 'on' : ''}">${n}</i>`).join('')}${t.r > 4 ? `<b>+${t.r - 4}</b>` : ''}</div>${coinTag(S_.coins)}<button class="round" id="set" aria-label="設定">${ICON.gear}</button></header>
+   <div class="todaybox"><span>今日の営業</span>${names.map((n, i) => `<i class="${t.r > i ? 'on' : ''}">${n}</i>`).join('')}${t.r > 4 ? `<b>+${t.r - 4}</b>` : ''}</div>${coinTag(S_.coins)}${gearBtn}</header>
   <aside class="card10"><b>第${ch + 1}章 10日間スタンプ</b><div>${Array.from({ length: 10 }, (_, i) => `<i class="${st > ch * 10 + i ? 'on' : ''}">${st > ch * 10 + i ? ICON.star : i + 1}</i>`).join('')}</div></aside>
   <nav class="dock"><button class="btn" id="zk">${ICON.book}住人図鑑<small>${S_.zukan.length}/${CRITTERS.length}</small></button>
    ${p.ready && !(S_.lv === 6 && S_.clear) ? `<button class="btn gold" id="exam">${ICON.star}昇格テスト<small>8問中6問で合格</small></button>` : ''}
@@ -57,8 +58,8 @@ function lot(i) { Snd.unlock(); const b = BUILDINGS[i], lv = S_.town[i] || 0, co
 
 /* ---- はじめて ---- */
 function title(wait) { const demo = { town: { 0: 2, 1: 1, 3: 3, 4: 2, 5: 1, 6: 2, 8: 1, 9: 2, 10: 2, 11: 3 }, zukan: [0, 2, 4, 5, 7] };
-  go('title', `${townScene(demo, 1)}<div class="logo"><h1>ことばタウン</h1><p>英語のお客さんがやってくる、きみの商店街</p>${wait ? '<p class="boot">記録を確認しています…</p>' : '<button class="btn red big" id="st">はじめる</button><p class="tiny">音が出ます。iPadは横向きがおすすめ</p>'}</div>`);
-  on('#st', async () => { Snd.unlock(); Snd.open(); await dialog(`<div class="pic">${boss('happy')}</div><h2>ようこそ！ ぼくは店長のミケ</h2><p>きみに、この街をまかせたい。お客さんの英語に答えてコインをかせぎ、あき地を楽しい街にしよう。</p><p>まずは<b>うでだめし8問</b>。ぴったりの場所から始められるよ。わからなくても大丈夫！</p><button class="btn red go">やってみる</button>`); start('place'); }); }
+  go('title', `${townScene(demo, 1)}<header class="hud only">${gearBtn}</header><div class="logo"><h1>ことばタウン</h1><p>英語のお客さんがやってくる、きみの商店街</p>${wait ? '<p class="boot">記録を確認しています…</p>' : '<button class="btn red big" id="st">はじめる</button><p class="tiny">音が出ます。iPadは横向きがおすすめ</p>'}</div>`);
+  on('#set', settings); on('#st', async () => { Snd.unlock(); Snd.open(); await dialog(`<div class="pic">${boss('happy')}</div><h2>ようこそ！ ぼくは店長のミケ</h2><p>きみに、この街をまかせたい。お客さんの英語に答えてコインをかせぎ、あき地を楽しい街にしよう。</p><p>まずは<b>うでだめし8問</b>。ぴったりの場所から始められるよ。わからなくても大丈夫！</p><button class="btn red go">やってみる</button>`); start('place'); }); }
 
 /* ---- 営業（出題）の流れ ---- */
 function start(mode) { Snd.unlock(); if (mode !== 'place') S_.combo = 0; const list = mode === 'round' ? buildRound() : mode === 'exam' ? buildExam() : mode === 'drill' ? buildDrill() : [];
@@ -79,10 +80,10 @@ function render() { const q = Q, rv = q.rv && S_.rev[q.it.id], left = R.total - 
   if (q.choices) body += `<div class="choices ${q.type}">${q.choices.map((c, i) => `<button class="opt" data-i="${i}"><i>${i + 1}</i><span>${esc(c)}</span></button>`).join('')}</div>${R.mode === 'place' ? '<button class="link" id="dunno">わからない</button>' : ''}`;
   else if (q.type === 'order') body += `<div class="line" id="line"></div><div class="bank" id="bank"></div><div class="row"><button class="btn" id="undo">1つもどす</button><button class="btn red" id="ok" disabled>これでどうぞ！</button></div>`;
   else body += `<div class="slots ${q.type}" id="slots"></div><div class="kb" id="kb"></div>`;
-  go('play', `<header class="hud"><button class="round" id="quit" aria-label="街へもどる">×</button><div class="queue" role="img" aria-label="残り${left}問">${Array.from({ length: R.total }, (_, i) => `<i class="${i < R.i ? (R.res[i] ? 'ok' : 'ng') : i === R.i ? 'now' : ''} ${R.list[i]?.rv ? 'rvq' : ''}"></i>`).join('')}</div>${S_.combo > 1 ? `<span class="cb">${ICON.fire}${S_.combo}連続</span>` : ''}<span class="mode">${R.mode === 'place' ? 'うでだめし' : R.mode === 'exam' ? `昇格テスト（合格まであと${Math.max(0, 6 - R.res.filter(Boolean).length)}問）` : R.mode === 'drill' ? '苦手特訓' : ''}</span>${coinTag(S_.coins)}</header>
+  go('play', `<header class="hud"><button class="round" id="quit" aria-label="街へもどる">×</button><div class="queue" role="img" aria-label="残り${left}問">${Array.from({ length: R.total }, (_, i) => `<i class="${i < R.i ? (R.res[i] ? 'ok' : 'ng') : i === R.i ? 'now' : ''} ${R.list[i]?.rv ? 'rvq' : ''}"></i>`).join('')}</div>${S_.combo > 1 ? `<span class="cb">${ICON.fire}${S_.combo}連続</span>` : ''}<span class="mode">${R.mode === 'place' ? 'うでだめし' : R.mode === 'exam' ? `昇格テスト（合格まであと${Math.max(0, 6 - R.res.filter(Boolean).length)}問）` : R.mode === 'drill' ? '苦手特訓' : ''}</span>${coinTag(S_.coins)}${gearBtn}</header>
   <section class="counter ${side ? 'reading' : ''}"><div class="shelf"></div>${side || `<p class="say">${ORDERS[q.type]}</p>`}<div class="cust in">${sprite(q.c, rv ? 'angry' : 'normal')}</div><div class="desk"><b>${esc(q.c.name)}</b><span>${esc(q.c.title)}</span></div></section>
   <section class="panel"><div class="q">${rv ? `<p class="tag">${ICON.fire}リベンジ戦　コイン3倍</p>` : side ? `<p class="tag b">${ORDERS.read}</p>` : ''}${body}</div></section>`, (rv ? 'rv ' : '') + 'k-' + (q.mask ? 'type' : q.type) + ' p' + phase());
-  on('#quit', async () => { await dialog(`<h2>今日はここまで？</h2><p>答えたところまでは記録されています。</p><div class="row"><button class="btn red go">続ける</button><button class="btn" id="lv">街へもどる</button></div>`); });
+  on('#set', settings); on('#quit', async () => { await dialog(`<h2>今日はここまで？</h2><p>答えたところまでは記録されています。</p><div class="row"><button class="btn red go">続ける</button><button class="btn" id="lv">街へもどる</button></div>`); });
   if (q.choices) { on('.opt', b => judge(q.choices[+b.dataset.i], b)); on('#dunno', () => judge('わからない')); keyFn = e => { const b = $$('.opt')[+e.key - 1]; if (b) b.click(); }; }
   else if (q.type === 'order') orderUI(); else typeUI(); }
 fx.addEventListener('click', e => { if (e.target.id === 'lv') { fx.end(); R.mode === 'place' ? title() : home(); } });
@@ -204,9 +205,10 @@ function mapView() { const W = learned(), tot = S_.days.reduce((a, d) => [a[0] +
 
 /* ---- 設定 ---- */
 const saveCode = () => btoa(unescape(encodeURIComponent(JSON.stringify(S_))));
-function settings() { const lvb = l => `<option value="${l}" ${l === S_.lv ? 'selected' : ''}>${LEVELS[l].name}（${LEVELS[l].sub}）</option>`;
+function settings() { const was = S_, inPlay = view === 'play'; // 営業中に開いたときは、閉じたら同じ問題にもどる
+  const lvb = l => `<option value="${l}" ${l === S_.lv ? 'selected' : ''}>${LEVELS[l].name}（${LEVELS[l].sub}）</option>`;
   dialog(`<h2>設定</h2><div class="set"><label><input type="checkbox" id="snd" ${S_.sound ? 'checked' : ''}>効果音</label><label><input type="checkbox" id="voi" ${S_.voice ? 'checked' : ''}>英語の読み上げ</label><button class="btn sm" id="tst">音のテスト</button><label>レベル <select id="lvs">${[1, 2, 3, 4, 5, 6].map(lvb).join('')}</select></label></div><p class="tiny" id="tm" role="status"></p><p class="tiny">${esc(Store.status)}　版 ${VERSION}</p>
-  ${window.claude?.use ? `<details><summary>別のiPadで遊ぶ</summary><div class="other"><p><b>同じアカウントでログインする</b><br>このページを開くだけで、続きから遊べます。</p><p><b>ログインせずに遊ぶ</b><br>持ち主が共有ボタンで「リンクを知っている全員」が見られるようにして、そのリンクをSafariで開きます。記録は端末ごとに別になるので、引っこしには下の記録コードを使います。</p><claude-share></claude-share></div></details>` : '<p class="tiny">ホーム画面に追加すると、アプリのように全画面で遊べて記録も残りやすくなります。</p>'}  <details><summary>記録コード（引っこし・もしもの控え）</summary><textarea id="code" rows="3" aria-label="記録コード" placeholder="別の端末で作ったコードをここにはる"></textarea><div class="row"><button class="btn sm" id="mk">コードを作ってコピー</button><button class="btn sm" id="ld">コードから復元</button></div><p class="tiny" id="cm"></p></details><details><summary>最初からやり直す</summary><p class="tiny">コイン、街、図鑑、学習の記録がすべて消えます。</p><button class="btn sm" id="rs">記録を消してやり直す</button></details><button class="btn red go">とじる</button>`, 'wideD').then(home);
+  ${window.claude?.use ? `<details><summary>別のiPadで遊ぶ</summary><div class="other"><p><b>同じアカウントでログインする</b><br>このページを開くだけで、続きから遊べます。</p><p><b>ログインせずに遊ぶ</b><br>持ち主が共有ボタンで「リンクを知っている全員」が見られるようにして、そのリンクをSafariで開きます。記録は端末ごとに別になるので、引っこしには下の記録コードを使います。</p><claude-share></claude-share></div></details>` : '<p class="tiny">ホーム画面に追加すると、アプリのように全画面で遊べて記録も残りやすくなります。</p>'}  <details><summary>記録コード（引っこし・もしもの控え）</summary><textarea id="code" rows="3" aria-label="記録コード" placeholder="別の端末で作ったコードをここにはる"></textarea><div class="row"><button class="btn sm" id="mk">コードを作ってコピー</button><button class="btn sm" id="ld">コードから復元</button></div><p class="tiny" id="cm"></p></details><details><summary>最初からやり直す</summary><p class="tiny">コイン、街、図鑑、学習の記録がすべて消えます。</p><button class="btn sm" id="rs">記録を消してやり直す</button></details><button class="btn red go">とじる</button>`, 'wideD').then(() => { if (!inPlay || S_ !== was) home(); });
   on('#tst', () => { Snd.primed = true; if (!S_.sound && !S_.voice) { $('#tm').textContent = '効果音と読み上げが両方オフです。チェックを入れてから試してください。'; return; } Snd.good(3); setTimeout(() => Snd.say('Welcome to our town!'), 1100);
     setTimeout(() => { const m = $('#tm'); if (m) m.textContent = `効果音: ${!S_.sound ? 'オフ' : Snd.state() === 'running' ? '再生中' : '止まっています（' + Snd.state() + '）'}　読み上げ: ${!S_.voice ? 'オフ' : window.speechSynthesis ? (speechSynthesis.getVoices().some(v => /^en/.test(v.lang)) ? '英語の声あり' : '英語の声が見つかりません') : '非対応'}。聞こえないときは、iPadの消音モード（コントロールセンターのベル）とイヤホン・Bluetoothの接続を確認してください。`; }, 1600); }, fx);
   keyFn = null; $('#snd').onchange = e => { S_.sound = e.target.checked; Store.save(); }; $('#voi').onchange = e => { S_.voice = e.target.checked; Store.save(); }; $('#lvs').onchange = e => { S_.lv = +e.target.value; Store.save(); };
