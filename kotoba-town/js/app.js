@@ -1,4 +1,5 @@
 // 画面と演出
+const VERSION = '2';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $('#app'), fx = $('#fx');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -204,8 +205,10 @@ function mapView() { const W = learned(), tot = S_.days.reduce((a, d) => [a[0] +
 /* ---- 設定 ---- */
 const saveCode = () => btoa(unescape(encodeURIComponent(JSON.stringify(S_))));
 function settings() { const lvb = l => `<option value="${l}" ${l === S_.lv ? 'selected' : ''}>${LEVELS[l].name}（${LEVELS[l].sub}）</option>`;
-  dialog(`<h2>設定</h2><div class="set"><label><input type="checkbox" id="snd" ${S_.sound ? 'checked' : ''}>効果音</label><label><input type="checkbox" id="voi" ${S_.voice ? 'checked' : ''}>英語の読み上げ</label><label>レベル <select id="lvs">${[1, 2, 3, 4, 5, 6].map(lvb).join('')}</select></label></div><p class="tiny">${esc(Store.status)}</p>
+  dialog(`<h2>設定</h2><div class="set"><label><input type="checkbox" id="snd" ${S_.sound ? 'checked' : ''}>効果音</label><label><input type="checkbox" id="voi" ${S_.voice ? 'checked' : ''}>英語の読み上げ</label><button class="btn sm" id="tst">音のテスト</button><label>レベル <select id="lvs">${[1, 2, 3, 4, 5, 6].map(lvb).join('')}</select></label></div><p class="tiny" id="tm" role="status"></p><p class="tiny">${esc(Store.status)}　版 ${VERSION}</p>
   ${window.claude?.use ? `<details><summary>別のiPadで遊ぶ</summary><div class="other"><p><b>同じアカウントでログインする</b><br>このページを開くだけで、続きから遊べます。</p><p><b>ログインせずに遊ぶ</b><br>持ち主が共有ボタンで「リンクを知っている全員」が見られるようにして、そのリンクをSafariで開きます。記録は端末ごとに別になるので、引っこしには下の記録コードを使います。</p><claude-share></claude-share></div></details>` : '<p class="tiny">ホーム画面に追加すると、アプリのように全画面で遊べて記録も残りやすくなります。</p>'}  <details><summary>記録コード（引っこし・もしもの控え）</summary><textarea id="code" rows="3" aria-label="記録コード" placeholder="別の端末で作ったコードをここにはる"></textarea><div class="row"><button class="btn sm" id="mk">コードを作ってコピー</button><button class="btn sm" id="ld">コードから復元</button></div><p class="tiny" id="cm"></p></details><details><summary>最初からやり直す</summary><p class="tiny">コイン、街、図鑑、学習の記録がすべて消えます。</p><button class="btn sm" id="rs">記録を消してやり直す</button></details><button class="btn red go">とじる</button>`, 'wideD').then(home);
+  on('#tst', () => { Snd.primed = true; if (!S_.sound && !S_.voice) { $('#tm').textContent = '効果音と読み上げが両方オフです。チェックを入れてから試してください。'; return; } Snd.good(3); setTimeout(() => Snd.say('Welcome to our town!'), 1100);
+    setTimeout(() => { const m = $('#tm'); if (m) m.textContent = `効果音: ${!S_.sound ? 'オフ' : Snd.state() === 'running' ? '再生中' : '止まっています（' + Snd.state() + '）'}　読み上げ: ${!S_.voice ? 'オフ' : window.speechSynthesis ? (speechSynthesis.getVoices().some(v => /^en/.test(v.lang)) ? '英語の声あり' : '英語の声が見つかりません') : '非対応'}。聞こえないときは、iPadの消音モード（コントロールセンターのベル）とイヤホン・Bluetoothの接続を確認してください。`; }, 1600); }, fx);
   keyFn = null; $('#snd').onchange = e => { S_.sound = e.target.checked; Store.save(); }; $('#voi').onchange = e => { S_.voice = e.target.checked; Store.save(); }; $('#lvs').onchange = e => { S_.lv = +e.target.value; Store.save(); };
   on('#mk', async () => { const c = $('#code'); c.value = saveCode(); try { await navigator.clipboard.writeText(c.value); $('#cm').textContent = 'コピーしました。メモアプリなどに保存してください。'; } catch (e) { c.select(); $('#cm').textContent = '自動でコピーできませんでした。上の文字をすべて選んでコピーしてください。'; } }, fx);
   on('#ld', () => { try { const o = normalize(JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim()))))); if (!o) throw 0; S_ = o; S_.epoch = Date.now(); Store.save(); fx.end(); } catch (e) { $('#cm').textContent = 'コードを読みこめませんでした。最初から最後までコピーできているか確認してください。'; } }, fx);
@@ -214,7 +217,8 @@ function settings() { const lvb = l => `<option value="${l}" ${l === S_.lv ? 'se
 /* ---- 起動 ---- */
 document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; if (keyFn) { if (e.key === 'Backspace' || (e.key === ' ' && view === 'play' && e.target.tagName !== 'BUTTON')) e.preventDefault(); if (view === 'play' && e.key === 'Enter' && Q?.mask && !Q.done) e.preventDefault(); keyFn(e); } });
 document.addEventListener('pointerdown', () => Snd.unlock(), { passive: true });
-document.addEventListener('click', () => { Snd.unlock(); Snd.prime(); }, true);
+for (const t of ['touchend', 'click', 'keydown']) document.addEventListener(t, () => Snd.gesture(), { capture: true, passive: true });
+document.addEventListener('click', e => { if (S_.voice !== false && e.target.id !== 'tst') Snd.prime(); }, true);
 addEventListener('pagehide', () => Store.push());
 async function boot(data) { Store.onNewer = x => { pendingCloud = x; if (['title', 'home'].includes(view) && !fx.className) home(); };
   document.addEventListener('visibilitychange', async () => { if (document.hidden) return Store.push(); if (Store.ready) try { const x = await Store.read(); if (x && Store.newer(x, S_) > 0) Store.onNewer(x); } catch (e) {} });
