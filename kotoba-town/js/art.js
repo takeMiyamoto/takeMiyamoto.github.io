@@ -157,6 +157,7 @@ function townScene(st, phase) {
 const ICON = {
  coin:`<svg class="ic" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#ffd23f" stroke="#b57a08" stroke-width="2.5"/><path d="M16 8l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z" fill="#fff6c9" stroke="#b57a08" stroke-width="1.4"/></svg>`,
  map:`<svg class="ic" viewBox="0 0 32 32"><g fill="currentColor"><rect x="4" y="17" width="6" height="11" rx="2"/><rect x="13" y="10" width="6" height="18" rx="2"/><rect x="22" y="4" width="6" height="24" rx="2"/></g></svg>`,
+ abc:`<svg class="ic" viewBox="0 0 32 32"><g fill="currentColor"><rect x="2" y="4" width="17" height="7" rx="3"/><rect x="22" y="4" width="8" height="7" rx="3"/><rect x="2" y="13" width="8" height="7" rx="3"/><rect x="13" y="13" width="17" height="7" rx="3"/><rect x="2" y="22" width="14" height="7" rx="3"/><rect x="19" y="22" width="11" height="7" rx="3"/></g></svg>`,
  book:`<svg class="ic" viewBox="0 0 32 32"><path d="M16 8Q9 3 3 6v19q7-3 13 2 6-5 13-2V6q-6-3-13 2z" fill="currentColor"/><path d="M16 8v18" stroke="#fff" stroke-width="2"/></svg>`,
  gear:`<svg class="ic" viewBox="0 0 32 32"><path d="M13 3h6l1 4 4 2 4-1 3 5-3 3v0l3 3-3 5-4-1-4 2-1 4h-6l-1-4-4-2-4 1-3-5 3-3-3-3 3-5 4 1 4-2z" fill="currentColor"/><circle cx="16" cy="16" r="4.5" fill="#fff"/></svg>`,
  say:`<svg class="ic" viewBox="0 0 32 32"><path d="M4 12h6l8-7v22l-8-7H4z" fill="currentColor"/><path d="M22 11q4 5 0 10M25 7q8 9 0 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`,

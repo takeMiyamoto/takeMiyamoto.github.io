@@ -1,5 +1,5 @@
 // 画面と演出
-const VERSION = '4';
+const VERSION = '5';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $('#app'), fx = $('#fx');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,8 +46,8 @@ function home() { if (pendingCloud && Store.newer(pendingCloud, S_) > 0) { S_ = 
   <aside class="card10"><b>第${ch + 1}章 10日間スタンプ</b><div>${Array.from({ length: 10 }, (_, i) => `<i class="${st > ch * 10 + i ? 'on' : ''}">${st > ch * 10 + i ? ICON.star : i + 1}</i>`).join('')}</div></aside>
   <nav class="dock"><button class="btn" id="zk">${ICON.book}住人図鑑<small>${S_.zukan.length}/${CRITTERS.length}</small></button>
    ${p.ready && !(S_.lv === 6 && S_.clear) ? `<button class="btn gold" id="exam">${ICON.star}昇格テスト<small>8問中6問で合格</small></button>` : ''}
-   <button class="btn red big" id="open">お店を開ける<small>${rv ? `リベンジ客が${rv}人 待っている` : '約3分・7問'}</small></button><button class="btn" id="mp">${ICON.map}実力マップ<small>おぼえた ${learned()}語</small></button></nav>`, 'p' + phase());
-  on('#open', () => start('round')); on('#exam', () => start('exam')); on('#zk', zukan); on('#mp', mapView); on('#set', settings);
+   <button class="btn red big" id="open">お店を開ける<small>${rv ? `リベンジ客が${rv}人 待っている` : '約3分・7問'}</small></button><button class="btn" id="mp">${ICON.map}実力マップ<small>正解率・苦手</small></button><button class="btn" id="wm">${ICON.abc}ことばの地図<small>おぼえた ${learned()}語</small></button></nav>`, 'p' + phase());
+  on('#open', () => start('round')); on('#exam', () => start('exam')); on('#zk', zukan); on('#mp', mapView); on('#wm', wordMap); on('#set', settings);
   $$('.lot').forEach(g => { const f = () => lot(+g.dataset.lot); g.addEventListener('click', f); g.addEventListener('keydown', e => e.key === 'Enter' && (e.stopPropagation(), f())); });
   keyFn = e => { if (e.key === 'Enter' && document.activeElement === document.body) $('#open').click(); };
   const inc = Object.values(S_.town).reduce((a, b) => a + b, 0) * 8;
@@ -185,6 +185,12 @@ async function stampFx() { const st = stamps(), k = (st - 1) % 10 + 1, bonus = 1
 function zukan() { go('sheet', `<header class="hud plain"><button class="round" id="bk" aria-label="街へもどる">×</button><h1>住人図鑑</h1><span class="mode">${S_.zukan.length} / ${CRITTERS.length}人</span></header><div class="zk">${CRITTERS.map(c => { const h = S_.zukan.includes(c.i); return `<button class="${h ? '' : 'no'} ${c.rv ? 'rvc' : ''}" data-c="${c.i}">${sprite(c, h ? 'happy' : 'normal')}<b>${h ? esc(c.name) : '？？？'}</b><small>${h ? esc(c.title) : c.rv ? `リベンジ${[1, 6, 15, 30][c.i - 20]}勝で登場` : '営業を続けると来る'}</small></button>`; }).join('')}</div>`);
   on('#bk', home); on('[data-c]', e => { const c = CRITTERS[+e.dataset.c]; if (!S_.zukan.includes(c.i)) return Snd.near(); Snd.say(c.line); dialog(`<div class="pic">${sprite(c, 'happy')}</div><h2>${esc(c.name)}</h2><p>${esc(c.title)}</p><p class="en line">“${esc(c.line)}”</p><p>${esc(c.ja)}</p><button class="btn red go">とじる</button>`); }); }
 
+/* ---- ことばの地図（街から直接開ける。実力マップの下にも同じものが出る） ---- */
+const wordTiles = () => `<section class="wide"><h2>ことばの地図</h2><p>色が濃いほど身についている。炎は苦手。タップすると例文が見られるよ。</p>${[1, 2, 3, 4, 5, 6].map(l => { const ws = WORDS.filter(w => w.lv === l); return `<h3>${LEVELS[l].sub}<small>おぼえた ${ws.filter(w => box(w.id) >= 3).length} / ${ws.length}</small></h3><div class="tiles">${ws.map(w => `<button class="b${box(w.id)}" data-w="${w.en}">${isWeak(w.id) ? ICON.fire : ''}${w.en}</button>`).join('')}</div>`; }).join('')}</section>`;
+function wireTiles() { on('[data-w]', e => { const w = WORDS.find(w => w.en === e.dataset.w), i = S_.items[w.id]; if (!i) { Snd.near(); return dialog(`<h2 class="en">${w.en}</h2><p>まだ会っていない単語。お店でお客さんが教えてくれるよ。</p><button class="btn red go">とじる</button>`); }
+    Snd.say(w.ex); dialog(`<h2 class="en">${w.en}</h2><p><b>${esc(w.ja)}</b></p><p class="sent">${mark(w.ex, w.en)}</p><p>${esc(w.exJa)}</p><p class="tip">${esc(w.tip)}</p><p class="grow">${steps(i.b)} ${BOX[i.b]}　○${i.ok}　×${i.ng}</p><button class="btn red go">とじる</button>`); }); }
+function wordMap() { go('sheet', `<header class="hud plain"><button class="round" id="bk" aria-label="街へもどる">×</button><h1>ことばの地図</h1><span class="mode">おぼえた ${learned()} / ${WORDS.length}語</span></header><div class="mp"><p class="keys wide">${[5, 4, 3, 2, 1, 0].map(b => `<span><i class="b${b}"></i>${BOX[b]}</span>`).join('')}</p>${wordTiles()}</div>`); on('#bk', home); wireTiles(); }
+
 /* ---- 実力マップ ---- */
 function mapView() { const W = learned(), tot = S_.days.reduce((a, d) => [a[0] + d.ok, a[1] + d.q, a[2] + d.ms], [0, 0, 0]), weak = weakList(), days = S_.days.filter(d => d.q).slice(-10), mx = Math.max(1, ...days.map(d => d.q));
   
@@ -199,9 +205,8 @@ function mapView() { const W = learned(), tot = S_.days.reduce((a, d) => [a[0] +
   <section><h2>わざ別の正解率</h2>${sk.map(([k, n]) => bar(n, ...(S_.skill[k] || [0, 0]))).join('')}</section>
   <section><h2>1日に答えた問題数</h2>${days.length ? `<div class="days">${days.map(d => { const t = new Date(d.d * 864e5); return `<div title="${d.q}問中${d.ok}問正解"><b>${d.q}</b><i style="height:${d.q / mx * 100}px"></i><span>${t.getUTCMonth() + 1}/${t.getUTCDate()}</span></div>`; }).join('')}</div>` : '<p>お店を開けると、ここに記録がたまっていくよ。</p>'}</section>
   ${pts.length ? `<section class="wide"><h2>文法の単元ごとの正解率</h2><div class="two">${pts.map(x => bar(esc(x.p), x.ok, x.n)).join('')}</div></section>` : ''}
-  <section class="wide"><h2>ことばの地図</h2><p>色が濃いほど身についている。炎は苦手。タップすると例文が見られるよ。</p>${[1, 2, 3, 4, 5, 6].map(l => { const ws = WORDS.filter(w => w.lv === l); return `<h3>${LEVELS[l].sub}<small>おぼえた ${ws.filter(w => box(w.id) >= 3).length} / ${ws.length}</small></h3><div class="tiles">${ws.map(w => `<button class="b${box(w.id)}" data-w="${w.en}">${isWeak(w.id) ? ICON.fire : ''}${w.en}</button>`).join('')}</div>`; }).join('')}</section></div>`);
-  on('#bk', home); on('#drill', () => start('drill')); on('[data-w]', e => { const w = WORDS.find(w => w.en === e.dataset.w), i = S_.items[w.id]; if (!i) { Snd.near(); return dialog(`<h2 class="en">${w.en}</h2><p>まだ会っていない単語。お店でお客さんが教えてくれるよ。</p><button class="btn red go">とじる</button>`); }
-    Snd.say(w.ex); dialog(`<h2 class="en">${w.en}</h2><p><b>${esc(w.ja)}</b></p><p class="sent">${mark(w.ex, w.en)}</p><p>${esc(w.exJa)}</p><p class="tip">${esc(w.tip)}</p><p class="grow">${steps(i.b)} ${BOX[i.b]}　○${i.ok}　×${i.ng}</p><button class="btn red go">とじる</button>`); }); }
+  ${wordTiles()}</div>`);
+  on('#bk', home); on('#drill', () => start('drill')); wireTiles(); }
 
 /* ---- 設定 ---- */
 const saveCode = () => btoa(unescape(encodeURIComponent(JSON.stringify(S_))));
